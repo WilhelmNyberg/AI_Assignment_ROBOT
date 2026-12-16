@@ -1,5 +1,7 @@
 using System.Collections.Generic;
 using System.IO;
+using Unity.VisualScripting;
+using UnityEditor.Experimental.GraphView;
 using UnityEngine;
 
 [RequireComponent(typeof(EnemyController))]
@@ -47,70 +49,82 @@ public class EnemyBehavior : MonoBehaviour
         if (controller.CanStep(myCurrent, moveForward)) controller.AppendMoveBuffer(moveForward);
     }
 
+    
     public List<Vector2Int> GetPath(Vector3 aGoal)
     {
-        List<Vector2Int> path = new List<Vector2Int>();
-
+        List<Vector2Int> path;
+        path = BFSPath(aGoal);
         // In the beginning for your djikstra you might want a start and goal position in gridspace!
         // GetPosition will return a world pos converted to gridspace
         // (it will always return the closest tile to the position you gave)
+        return path;
+    }
+
+    struct Node
+    {
+        public Vector2Int parent;
+        public Vector2Int child;
+    }
+
+    List<Vector2Int> BFSPath(Vector3 aGoal)
+    {
+        List<Vector2Int> path = new();
 
         Vector2Int start = controller.GetPosition(transform.position);
 
+        Vector2Int goal = controller.GetPosition(aGoal);
+
+        Queue<Node> unvisitedNodes = new();
+        List<Node> visitedNodes = new();
+
+
+        if (visitNode(start, path, goal, visitedNodes, unvisitedNodes)) return path;
+        else return null;
+    }
+    bool visitNode(Vector2Int node, List<Vector2Int> path, Vector2Int goal, List<Node> visitedNodes, Queue<Node> unvisitedNodes)
+    {
+        List<Vector2Int> neighbors = controller.GetNeighbors(node);
+        
+
+        for (int i = 0; i > neighbors.Count; i++) 
+        { 
+            if (visitedNodes[i].child == neighbors[i]) continue;
+            if(goal == neighbors[i])
+            {
+                path.Add(neighbors[i]);
+                return true;
+            }
+            Node newNode = new Node();
+            newNode.parent = node;
+            newNode.child = neighbors[i];
+            unvisitedNodes.Enqueue(newNode);
+        }
+
+        Node nextNode = unvisitedNodes.Dequeue();
+        visitedNodes.Add(nextNode);
+        bool foundPath = visitNode(nextNode.child, path, goal, visitedNodes, unvisitedNodes);
+
+        return true;
+    }
+
+    List<Vector2Int> AStar(Vector3 aGoal)
+    {
+        List<Node> path = new();
+
+        Vector2Int start = controller.GetPosition(transform.position);
 
         Vector2Int goal = controller.GetPosition(aGoal);
 
+        List<List<Vector2Int>> backupPaths = new();
 
-        // you can check if a point is even walkable
-        if (!controller.IsWalkable(start) || !controller.IsWalkable(goal))
-        {
-            return path;
-        }
-
-        // you can get the 8 neighbors of a tile
         List<Vector2Int> neighbors = controller.GetNeighbors(start);
+        List<Node> nodes = new();
 
-        // This current acts as a marker for where i currently am in the algorithm
-        Vector2Int current = start;
+        
 
-        for (int i = 0; i < neighbors.Count; i++)
-        {
-            // can step will see if you can actually walk to this tile FROM x to y
-            // if the tile you want to walk to is too far away it won't work
-            // CanStep will also do a IsWalkable check for you.
-            if (controller.CanStep(current, neighbors[i]))
-            {
-                current = neighbors[i];
-                path.Add(current);
-            }
-        }
-
-        // The following code is just filling the path with more tiles going positive in x.
-        // if at any point i reach a tile that i can't step on, i break the for loop.
-        for (int i = 0; i < 100; i++)
-        {
-            if (controller.CanStep(current, current + new Vector2Int(1, 0)))
-            {
-                current = current + new Vector2Int(1, 0);
-                path.Add(current);
-            }
-            else
-            {
-                break;
-            }
-        }
-
-        // You can also try to shoot at a position! like the player >:)
-        // Adding multiple at the same time means that the enemy will
-        // stop moving and shoot until it's shoot buffer is empty
-
-        // Remember! The shoot buffer is not part of the grid positions,
-        // It only lives in world position.
-        controller.AddShootBuffer(transform.position + new Vector3(10, 0, 0));
-        controller.AddShootBuffer(transform.position + new Vector3(-10, 0, 0));
-        controller.AddShootBuffer(transform.position + new Vector3(0, 0, 10));
-        controller.AddShootBuffer(transform.position + new Vector3(0, 0, -10));
-
-        return path;
+        int gCost = 0; //How far away a node is from the start node
+        int hCost = 0; //How far away a node is from the end node
+        int fCost = gCost + hCost;
+        return null;
     }
 }
