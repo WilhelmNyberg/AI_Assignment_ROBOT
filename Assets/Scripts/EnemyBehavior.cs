@@ -54,16 +54,20 @@ public class EnemyBehavior : MonoBehaviour
     {
         List<Vector2Int> path;
         path = BFSPath(aGoal);
-        // In the beginning for your djikstra you might want a start and goal position in gridspace!
-        // GetPosition will return a world pos converted to gridspace
-        // (it will always return the closest tile to the position you gave)
+
         return path;
     }
 
-    struct Node
+    class Node
     {
-        public Vector2Int parent;
-        public Vector2Int child;
+        public Vector2Int node;
+        public Node parent;
+
+        public Node(Vector2Int node, Node parent)
+        {
+            this.node = node;
+            this.parent = parent;
+        }
     }
 
     List<Vector2Int> BFSPath(Vector3 aGoal)
@@ -71,40 +75,46 @@ public class EnemyBehavior : MonoBehaviour
         List<Vector2Int> path = new();
 
         Vector2Int start = controller.GetPosition(transform.position);
-
         Vector2Int goal = controller.GetPosition(aGoal);
 
         Queue<Node> unvisitedNodes = new();
         List<Node> visitedNodes = new();
 
+        List<Vector2Int> visitedNodesAsVector = new();
 
-        if (visitNode(start, path, goal, visitedNodes, unvisitedNodes)) return path;
-        else return null;
-    }
-    bool visitNode(Vector2Int node, List<Vector2Int> path, Vector2Int goal, List<Node> visitedNodes, Queue<Node> unvisitedNodes)
-    {
-        List<Vector2Int> neighbors = controller.GetNeighbors(node);
-        
+        Node rootNode = new Node(start, null);
 
-        for (int i = 0; i > neighbors.Count; i++) 
-        { 
-            if (visitedNodes[i].child == neighbors[i]) continue;
-            if(goal == neighbors[i])
+        unvisitedNodes.Enqueue(rootNode);
+        while (unvisitedNodes.Count > 0)
+        {
+            Node node = unvisitedNodes.Dequeue();
+            visitedNodes.Add(node);
+            visitedNodesAsVector.Add(node.node);
+
+            List<Vector2Int> neighbors = controller.GetNeighbors(node.node);
+            foreach (Vector2Int neighbor in neighbors)
             {
-                path.Add(neighbors[i]);
-                return true;
+                if(visitedNodesAsVector.Contains(neighbor)) continue;
+                if(neighbor == goal)
+                {
+                    path = AddToPath(node);
+                    path.Add(neighbor);
+                    unvisitedNodes.Clear();
+                    return path;
+                }
+                unvisitedNodes.Enqueue(new Node(neighbor, node));
             }
-            Node newNode = new Node();
-            newNode.parent = node;
-            newNode.child = neighbors[i];
-            unvisitedNodes.Enqueue(newNode);
         }
 
-        Node nextNode = unvisitedNodes.Dequeue();
-        visitedNodes.Add(nextNode);
-        bool foundPath = visitNode(nextNode.child, path, goal, visitedNodes, unvisitedNodes);
+        return path;
+    }
 
-        return true;
+    List<Vector2Int> AddToPath(Node node)
+    {
+        List<Vector2Int> path = (node.parent != null) ? AddToPath(node.parent) : new();
+        path.Add(node.node);
+
+        return path;
     }
 
     List<Vector2Int> AStar(Vector3 aGoal)
