@@ -3,15 +3,18 @@ using System.IO;
 using Unity.VisualScripting;
 using UnityEditor.Experimental.GraphView;
 using UnityEngine;
+using static UnityEngine.RuleTile.TilingRuleOutput;
 
 [RequireComponent(typeof(EnemyController))]
 public class EnemyBehavior : MonoBehaviour
 {
     EnemyController controller;
+    GameObject player;
     private void Awake()
     {
         // controller has the animations + moving + shooting
         controller = GetComponent<EnemyController>();
+        player = GameObject.FindGameObjectWithTag("Player");
     }
 
     private void Start()
@@ -19,7 +22,7 @@ public class EnemyBehavior : MonoBehaviour
         controller.InitializeController();
 
         // imagine get path would be replaced with "GetDjikstraPath(player.transform.position);"
-        List<Vector2Int> path = GetPath(new Vector3(14, 0, -14));
+        List<Vector2Int> path = GetPath(player.transform.position);
 
         if (path.Count > 0)
         {
@@ -38,7 +41,7 @@ public class EnemyBehavior : MonoBehaviour
         // Maybe update your statemachine here? ;)
         if (controller.moveBuffer.Count == 0)
         {
-            controller.SetMoveBuffer(GetPath(new Vector3(14, 0, -14)));
+            controller.SetMoveBuffer(GetPath(player.transform.position));
         }
     }
 
@@ -68,6 +71,10 @@ public class EnemyBehavior : MonoBehaviour
             this.node = node;
             this.parent = parent;
         }
+        public string ToString()
+        {
+            return $"{node.ToString()}, {parent.node.ToString()}";
+        }
     }
 
     List<Vector2Int> BFSPath(Vector3 aGoal)
@@ -89,9 +96,9 @@ public class EnemyBehavior : MonoBehaviour
         {
             Node node = unvisitedNodes.Dequeue();
             visitedNodes.Add(node);
-            visitedNodesAsVector.Add(node.node);
 
             List<Vector2Int> neighbors = controller.GetNeighbors(node.node);
+
             foreach (Vector2Int neighbor in neighbors)
             {
                 if(visitedNodesAsVector.Contains(neighbor)) continue;
@@ -100,9 +107,12 @@ public class EnemyBehavior : MonoBehaviour
                     path = AddToPath(node);
                     path.Add(neighbor);
                     unvisitedNodes.Clear();
+                    path.RemoveAt(path.Count - 1);
                     return path;
                 }
                 unvisitedNodes.Enqueue(new Node(neighbor, node));
+                visitedNodesAsVector.Add(neighbor);
+                Debug.Log(unvisitedNodes);
             }
         }
 
@@ -113,7 +123,12 @@ public class EnemyBehavior : MonoBehaviour
     {
         List<Vector2Int> path = (node.parent != null) ? AddToPath(node.parent) : new();
         path.Add(node.node);
-
+        Debug.Log("Path List:");
+        foreach (Vector2Int neighbor in path)
+        {
+            Debug.Log(neighbor.ToString());
+        }
+        Debug.Log("");
         return path;
     }
 
