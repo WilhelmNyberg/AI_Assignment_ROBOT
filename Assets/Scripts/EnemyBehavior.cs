@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.IO;
+using NUnit.Framework;
 using Unity.VisualScripting;
 using UnityEditor.Experimental.GraphView;
 using UnityEngine;
@@ -71,10 +72,12 @@ public class EnemyBehavior : MonoBehaviour
             this.node = node;
             this.parent = parent;
         }
-        public string ToString()
-        {
-            return $"{node.ToString()}, {parent.node.ToString()}";
-        }
+        public int GetG(Vector2Int start) =>
+            Mathf.Abs(Mathf.RoundToInt((node - start).magnitude * 10));
+        public int GetH(Vector2Int goal) =>
+            Mathf.Abs(Mathf.RoundToInt((node - goal).magnitude * 10));
+        public int GetF(Vector2Int start, Vector2Int goal) =>
+            GetH(goal) + GetG(goal);
     }
 
     List<Vector2Int> BFSPath(Vector3 aGoal)
@@ -84,10 +87,12 @@ public class EnemyBehavior : MonoBehaviour
         Vector2Int start = controller.GetPosition(transform.position);
         Vector2Int goal = controller.GetPosition(aGoal);
 
-        Queue<Node> unvisitedNodes = new();
-        List<Node> visitedNodes = new();
+        if (start == goal || controller.GetNeighbors(start).Contains(goal)) return path;
 
-        List<Vector2Int> visitedNodesAsVector = new();
+        Queue<Node> unvisitedNodes = new();
+
+        List<Vector2Int> visitedNodes = new();
+        visitedNodes.Add(start);
 
         Node rootNode = new Node(start, null);
 
@@ -95,24 +100,21 @@ public class EnemyBehavior : MonoBehaviour
         while (unvisitedNodes.Count > 0)
         {
             Node node = unvisitedNodes.Dequeue();
-            visitedNodes.Add(node);
 
             List<Vector2Int> neighbors = controller.GetNeighbors(node.node);
 
             foreach (Vector2Int neighbor in neighbors)
             {
-                if(visitedNodesAsVector.Contains(neighbor)) continue;
+                if(visitedNodes.Contains(neighbor)) continue;
                 if(neighbor == goal)
                 {
                     path = AddToPath(node);
                     path.Add(neighbor);
                     unvisitedNodes.Clear();
-                    path.RemoveAt(path.Count - 1);
                     return path;
                 }
                 unvisitedNodes.Enqueue(new Node(neighbor, node));
-                visitedNodesAsVector.Add(neighbor);
-                Debug.Log(unvisitedNodes);
+                visitedNodes.Add(neighbor);
             }
         }
 
@@ -122,34 +124,65 @@ public class EnemyBehavior : MonoBehaviour
     List<Vector2Int> AddToPath(Node node)
     {
         List<Vector2Int> path = (node.parent != null) ? AddToPath(node.parent) : new();
+        Debug.Log(node.node);
         path.Add(node.node);
-        Debug.Log("Path List:");
-        foreach (Vector2Int neighbor in path)
-        {
-            Debug.Log(neighbor.ToString());
-        }
-        Debug.Log("");
         return path;
     }
 
+
     List<Vector2Int> AStar(Vector3 aGoal)
     {
-        List<Node> path = new();
+        List<Vector2Int> path = new();
 
         Vector2Int start = controller.GetPosition(transform.position);
 
         Vector2Int goal = controller.GetPosition(aGoal);
 
-        List<List<Vector2Int>> backupPaths = new();
+        Node startNode = new(start, null);
+        List<Node> inActiveNodes = new();
+        inActiveNodes.Add(startNode);
 
-        List<Vector2Int> neighbors = controller.GetNeighbors(start);
-        List<Node> nodes = new();
+        List<Vector2Int> visitedNodes = new();
+        visitedNodes.Add(start);
 
-        
+        Node CurrentNode = startNode;
 
-        int gCost = 0; //How far away a node is from the start node
-        int hCost = 0; //How far away a node is from the end node
-        int fCost = gCost + hCost;
+        while (inActiveNodes.Count > 0) 
+        {
+            Node loopNode = CurrentNode;
+            if (inActiveNodes.Contains(loopNode)) inActiveNodes.Remove(loopNode);
+
+            List<Vector2Int> neighbors = controller.GetNeighbors(loopNode.node);
+
+            foreach (Vector2Int neighbor in neighbors)
+            {
+                if (visitedNodes.Contains(neighbor)) continue;
+
+                if(neighbor == goal)
+                {
+                    path = AddToPath(loopNode);
+                    path.Add(neighbor);
+                    return path;
+                }
+
+                Node thisNode = new(neighbor, loopNode);
+                visitedNodes.Add(neighbor);
+                
+
+                if (thisNode.GetF(start, goal) < CurrentNode.GetF(start, goal) ||
+                    thisNode.GetF(start, goal) == CurrentNode.GetF(start, goal) && thisNode.GetH(goal) < CurrentNode.GetH(goal)
+                    )
+                {
+                    CurrentNode = thisNode;
+                }
+                else
+                {
+                    inActiveNodes.Add(thisNode);
+                }
+            }
+            if (loopNode == CurrentNode) break;
+        }
+
         return null;
     }
 }
